@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="pv-version" content="2026.11.05-local6">
+<meta name="pv-version" content="2026.11.09-local7">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <script src="config.js"></script>
 </head><body>
@@ -550,15 +550,15 @@ function nomeFich(t){return String(t||'').replace(/[\\/:*?"<>|]/g,'').trim()}
 async function exportSvc(s){const fotos={};
   for(const f of fotosDe(s)){const d=await fotoData(f);if(d)fotos[f.id]=d}
   const data={tipo:'pos-venda-sp-servico',versao:1,exportadoEm:new Date().toISOString(),servico:clean(s),fotos};
-  setOut('svc',new Blob([JSON.stringify(data)],{type:'application/json'}),`${nomeFich(s.numero)} - ${nomeFich(s.cliente?.nome||'Cliente')}.posvenda.json`,'Ficheiro com o serviço completo, incluindo fotografias e assinaturas. Abre-se noutro telemóvel em Serviços › Importar ficheiro.')}
+  setOut('svc',new Blob([JSON.stringify(data)],{type:'text/plain'}),`${nomeFich(s.numero)} - ${nomeFich(s.cliente?.nome||'Cliente')}.posvenda.txt`,'Ficheiro com o serviço completo, incluindo fotografias e assinaturas. Abre-se noutro telemóvel em Serviços › Importar ficheiro.')}
 async function exportTudo(){const fotos={};
   for(const sv of S.servicos)for(const f of fotosDe(sv)){if(fotos[f.id])continue;const d=await fotoData(f);if(d)fotos[f.id]=d}
   const data={tipo:'pos-venda-sp-tudo',versao:1,exportadoEm:new Date().toISOString(),servicos:clean(S.servicos),catalogo:clean(S.catalogo),fotos};
   const stamp=new Date().toISOString().slice(0,16).replace('T',' ').replace(':','h');
-  setOut('tudo',new Blob([JSON.stringify(data)],{type:'application/json'}),`Pos-Venda S&P ${stamp}.posvenda.json`,`${S.servicos.length} serviço(s) e ${S.catalogo.length} equipamento(s) do catálogo, com fotografias e assinaturas. Abra este ficheiro no outro dispositivo em Serviços › Importar ficheiro.`)}
+  setOut('tudo',new Blob([JSON.stringify(data)],{type:'text/plain'}),`Pos-Venda S&P ${stamp}.posvenda.txt`,`${S.servicos.length} serviço(s) e ${S.catalogo.length} equipamento(s) do catálogo, com fotografias e assinaturas. Abra este ficheiro no outro dispositivo em Serviços › Importar ficheiro.`)}
 function exportCat(){const data={tipo:'pos-venda-sp-catalogo',versao:1,exportadoEm:new Date().toISOString(),itens:clean(S.catalogo)};
-  setOut('cat',new Blob([JSON.stringify(data)],{type:'application/json'}),`Catalogo pecas S&P ${hoje()}.posvenda.json`,`${S.catalogo.length} equipamento(s). Nos outros telemóveis, abra em Equipamentos e peças › Importar.`)}
-async function importar(file){let j;try{j=JSON.parse(await file.text())}catch(e){toast('O ficheiro não é um ficheiro do Pós-Venda.');return}
+  setOut('cat',new Blob([JSON.stringify(data)],{type:'text/plain'}),`Catalogo pecas S&P ${hoje()}.posvenda.txt`,`${S.catalogo.length} equipamento(s). Nos outros telemóveis, abra em Equipamentos e peças › Importar.`)}
+async function importar(file){let j;try{j=JSON.parse(await file.text())}catch(e){toast('Este ficheiro não é uma exportação do Pós-Venda. Escolha o ficheiro que termina em .posvenda.txt (ou .posvenda.json).');setTimeout(()=>toast(''),6000);return}
   if(j.tipo==='pos-venda-sp-catalogo'){let n=0;for(const c of j.itens||[]){if(!c.id)continue;const {id,...d}=c;await S.db.doc('catalogo/'+id).set(d);n++}toast(n+' equipamento(s) do catálogo importado(s).');setTimeout(()=>toast(''),4000);return}
   const fix=f=>{if(f&&j.fotos&&j.fotos[f.id]){f.src='db'}return f};
   const upSvc=async sv=>{const ex=S.servicos.find(x=>x.id===sv.id);if(ex&&(ex.atualizadoEm||'')>(sv.atualizadoEm||''))return false;
@@ -679,7 +679,7 @@ function vLista(){
   ${arr.length?`<div class="list">${arr.map(cardSvc).join('')}</div>`:`<div class="empty"><b>${S.servicos.length?'Nenhum serviço neste filtro':'Ainda não há serviços registados'}</b><span>Abra uma assistência técnica ou um comissionamento no topo da página.</span></div>`}
   <div class="panel sect"><div class="sect-h"><h3>Passar para outro dispositivo</h3></div>
    <div class="muted" style="font-size:13.5px">Cada dispositivo guarda os seus dados. Para continuar no computador, exporte aqui e importe lá o mesmo ficheiro. Para voltar ao telemóvel, faça o inverso. Fica sempre a versão mais recente de cada serviço.</div>
-   <div class="row"><button class="sm" data-act="exp-tudo" ${S.servicos.length||S.catalogo.length?'':'disabled'} ${S.busy.expT?'disabled':''}>${S.busy.expT?'<span class="spin"></span> A preparar…':'Exportar tudo'}</button><span class="filebtn"><button type="button" class="sm">Importar ficheiro</button><input type="file" accept=".json,application/json" data-file="importar" aria-label="Importar ficheiro"></span></div>
+   <div class="row"><button class="sm" data-act="exp-tudo" ${S.servicos.length||S.catalogo.length?'':'disabled'} ${S.busy.expT?'disabled':''}>${S.busy.expT?'<span class="spin"></span> A preparar…':'Exportar tudo'}</button><span class="filebtn"><button type="button" class="sm">Importar ficheiro</button><input type="file" data-file="importar" aria-label="Importar ficheiro"></span></div>
    ${outPanel('tudo')}</div>`;
 }
 function cardSvc(s){const eq=s.equipamentos||[];const com=s.tipo==='COM';
@@ -858,7 +858,7 @@ function vRelatorio(s){const a=s.assin||{};const fin=s.estado==='concluido';cons
 /* ================== CATÁLOGO ================== */
 function vCatalogo(){const q=S.q.trim().toLowerCase();let arr=S.catalogo;if(q)arr=arr.filter(c=>[c.modelo,c.codigo,c.familia].join(' ').toLowerCase().includes(q));
   return `<div class="search">${IC.search}<input id="q" placeholder="Procurar modelo ou código" value="${esc(S.q)}" data-act-input="q" aria-label="Procurar"></div>
-  <div class="row"><button class="sm" data-act="exp-cat" ${S.catalogo.length?'':'disabled'}>Exportar catálogo</button><span class="filebtn"><button type="button" class="sm">Importar catálogo</button><input type="file" accept=".json,application/json" data-file="importar" aria-label="Importar catálogo"></span></div>
+  <div class="row"><button class="sm" data-act="exp-cat" ${S.catalogo.length?'':'disabled'}>Exportar catálogo</button><span class="filebtn"><button type="button" class="sm">Importar catálogo</button><input type="file" data-file="importar" aria-label="Importar catálogo"></span></div>
   ${outPanel('cat')}
   ${arr.length?`<div class="list">${arr.map(c=>card({act:'cat-abrir',v:c.id,ic:'eq',top:`<span class="pill">${esc(FAM_NOME[c.familia]||'Sem família')}</span>`,title:esc(c.modelo||'Sem modelo'),sub:`<span class="mono">${esc(c.codigo||'—')}</span>`,meta:`<span>${(c.pecas||[]).length} peças de substituição</span>`})).join('')}</div>`
   :`<div class="empty"><b>${S.catalogo.length?'Nenhum equipamento encontrado':'Ainda não há equipamentos no catálogo'}</b><span>Cada equipamento leva a sua lista de peças de substituição. Nas ações de um serviço, escolhe-se a peça desta lista.</span></div>`}`}
