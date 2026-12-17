@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="pv-version" content="2026.11.09-local7">
+<meta name="pv-version" content="2026.12.15-local8">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <script src="config.js"></script>
 </head><body>
@@ -223,6 +223,8 @@ body:has(#bar:not([hidden])) #syncbar{bottom:calc(80px + env(safe-area-inset-bot
 .pill.ref{background:var(--ink);color:var(--surface);font-family:var(--f-mono);font-weight:500}
 .pill.ref::before{display:none}
 .pill.int{background:var(--warn-soft);color:var(--warn)}
+.exp1{align-items:flex-end}
+.sub-h{font-size:12px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-top:4px}
 .outp{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line-strong);border-radius:12px;padding:12px;background:var(--bg)}
 .pickf{display:flex;flex-direction:column;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px}
 .ptx{display:flex;flex-direction:column;gap:6px}
@@ -678,9 +680,17 @@ function vLista(){
   <div class="tabs under">${f('abertos','Em curso')}${f('concluidos','Concluídos')}${f('todos','Todos')}</div>
   ${arr.length?`<div class="list">${arr.map(cardSvc).join('')}</div>`:`<div class="empty"><b>${S.servicos.length?'Nenhum serviço neste filtro':'Ainda não há serviços registados'}</b><span>Abra uma assistência técnica ou um comissionamento no topo da página.</span></div>`}
   <div class="panel sect"><div class="sect-h"><h3>Passar para outro dispositivo</h3></div>
-   <div class="muted" style="font-size:13.5px">Cada dispositivo guarda os seus dados. Para continuar no computador, exporte aqui e importe lá o mesmo ficheiro. Para voltar ao telemóvel, faça o inverso. Fica sempre a versão mais recente de cada serviço.</div>
-   <div class="row"><button class="sm" data-act="exp-tudo" ${S.servicos.length||S.catalogo.length?'':'disabled'} ${S.busy.expT?'disabled':''}>${S.busy.expT?'<span class="spin"></span> A preparar…':'Exportar tudo'}</button><span class="filebtn"><button type="button" class="sm">Importar ficheiro</button><input type="file" data-file="importar" aria-label="Importar ficheiro"></span></div>
-   ${outPanel('tudo')}</div>`;
+   <div class="muted" style="font-size:13.5px">Cada dispositivo guarda os seus dados. Exporte aqui e importe o ficheiro no outro dispositivo. Fica sempre a versão mais recente de cada serviço.</div>
+   <div class="sub-h">Um serviço</div>
+   <div class="row exp1"><label class="f" for="exp_sel" style="flex:1;min-width:200px"><span>Serviço a exportar</span><select id="exp_sel" data-exp-sel="1">${[...S.servicos].sort((a,b)=>(b.criadoEm||'').localeCompare(a.criadoEm||'')).map(x=>`<option value="${x.id}" ${S.expSel===x.id?'selected':''}>${esc(x.numero)} · ${esc(x.cliente?.nome||'Cliente por preencher')}</option>`).join('')||'<option value="">Sem serviços</option>'}</select></label>
+    <button class="sm" data-act="exp-um" ${S.servicos.length&&!S.busy.exp?'':'disabled'}>${S.busy.exp?'<span class="spin"></span> A preparar…':'Exportar este serviço'}</button></div>
+   ${outPanel('svc')}
+   <div class="sub-h">Todos os serviços e o catálogo</div>
+   <div class="row"><button class="sm" data-act="exp-tudo" ${S.servicos.length||S.catalogo.length?'':'disabled'} ${S.busy.expT?'disabled':''}>${S.busy.expT?'<span class="spin"></span> A preparar…':'Exportar tudo'}</button></div>
+   ${outPanel('tudo')}
+   <div class="sub-h">Receber de outro dispositivo</div>
+   <div class="row"><span class="filebtn"><button type="button" class="sm pri">Importar serviço ou ficheiro</button><input type="file" data-file="importar" aria-label="Importar serviço ou ficheiro"></span></div>
+   <div class="muted" style="font-size:12.5px">Aceita o ficheiro de um serviço ou o ficheiro de "Exportar tudo". Os outros serviços deste dispositivo ficam como estão.</div></div>`;
 }
 function cardSvc(s){const eq=s.equipamentos||[];const com=s.tipo==='COM';
   return card({act:'abrir',v:s.id,ic:com?'com':'at',
@@ -919,6 +929,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
   case 'del-acao':{const e=curEq();e.acoes.splice(+v,1);saveSvc();render();break}
   case 'sig-clear':{s.assin=s.assin||{};delete s.assin[v];saveSvc();const cv=document.querySelector(`canvas[data-sig="${v}"]`);if(cv)initSig(cv,true);break}
   case 'pdf':S.out=null;gerarPDF();break;
+  case 'exp-um':{const id=S.expSel||(document.getElementById('exp_sel')||{}).value;const sv=S.servicos.find(x=>x.id===id);if(!sv)break;S.expSel=id;S.busy.exp=true;S.out=null;render();try{await exportSvc(sv)}catch(er){toast('Não foi possível exportar: '+(er.message||er))}S.busy.exp=false;render();break}
   case 'exp-svc':{S.busy.exp=true;S.out=null;render();try{await exportSvc(s)}catch(er){toast('Não foi possível exportar: '+(er.message||er))}S.busy.exp=false;render();break}
   case 'exp-cat':exportCat();render();break;
   case 'exp-tudo':{S.busy.expT=true;S.out=null;render();try{await exportTudo()}catch(er){toast('Não foi possível exportar: '+(er.message||er))}S.busy.expT=false;render();break}
@@ -936,6 +947,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
   }});
 document.addEventListener('input',ev=>{const el=ev.target;
   if(el.dataset.actInput==='q'){S.q=el.value;const pos=el.selectionStart;render();const q=$('#q');if(q){q.focus();q.setSelectionRange(pos,pos)}return}
+  if(el.dataset.expSel){S.expSel=el.value;S.out=null;return}
   if(el.dataset.nova){S.nova=S.nova||{};S.nova[el.dataset.nova]=el.value;if(el.tagName==='SELECT'){render()}else{const bt=document.querySelector('[data-act="add-acao"]');if(bt)bt.disabled=!S.nova.tipo}return}
   const key=el.dataset.b;if(!key)return;const [p,path]=key.split(':');const base=p==='s'?cur():p==='e'?curEq():curCat();if(!base)return;
   setP(base,path,el.value);
