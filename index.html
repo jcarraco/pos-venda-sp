@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="pv-version" content="2026.12.15-local8">
+<meta name="pv-version" content="2026.12.18-local9">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <script src="config.js"></script>
 </head><body>
@@ -224,6 +224,9 @@ body:has(#bar:not([hidden])) #syncbar{bottom:calc(80px + env(safe-area-inset-bot
 .pill.ref::before{display:none}
 .pill.int{background:var(--warn-soft);color:var(--warn)}
 .exp1{align-items:flex-end}
+.impres{border-radius:10px;padding:10px 12px;font-size:14px;background:var(--chip);display:flex;flex-direction:column;gap:8px}
+.impres.ok{background:var(--ok-soft);color:var(--ink)}
+.impres.bad{background:var(--brand-soft);color:var(--ink)}
 .sub-h{font-size:12px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-top:4px}
 .outp{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line-strong);border-radius:12px;padding:12px;background:var(--bg)}
 .pickf{display:flex;flex-direction:column;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -560,20 +563,24 @@ async function exportTudo(){const fotos={};
   setOut('tudo',new Blob([JSON.stringify(data)],{type:'text/plain'}),`Pos-Venda S&P ${stamp}.posvenda.txt`,`${S.servicos.length} serviço(s) e ${S.catalogo.length} equipamento(s) do catálogo, com fotografias e assinaturas. Abra este ficheiro no outro dispositivo em Serviços › Importar ficheiro.`)}
 function exportCat(){const data={tipo:'pos-venda-sp-catalogo',versao:1,exportadoEm:new Date().toISOString(),itens:clean(S.catalogo)};
   setOut('cat',new Blob([JSON.stringify(data)],{type:'text/plain'}),`Catalogo pecas S&P ${hoje()}.posvenda.txt`,`${S.catalogo.length} equipamento(s). Nos outros telemóveis, abra em Equipamentos e peças › Importar.`)}
-async function importar(file){let j;try{j=JSON.parse(await file.text())}catch(e){toast('Este ficheiro não é uma exportação do Pós-Venda. Escolha o ficheiro que termina em .posvenda.txt (ou .posvenda.json).');setTimeout(()=>toast(''),6000);return}
-  if(j.tipo==='pos-venda-sp-catalogo'){let n=0;for(const c of j.itens||[]){if(!c.id)continue;const {id,...d}=c;await S.db.doc('catalogo/'+id).set(d);n++}toast(n+' equipamento(s) do catálogo importado(s).');setTimeout(()=>toast(''),4000);return}
+const lerTexto=f=>f.text?f.text():new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsText(f)});
+async function importar(file){let j;
+  let txt='';try{txt=await lerTexto(file)}catch(e){return {ok:false,msg:'Não foi possível ler o ficheiro ('+(e&&e.message||'erro de leitura')+'). Se o escolheu no Drive ou no OneDrive, descarregue-o primeiro para o telemóvel e escolha-o em Transferências.'}}
+  txt=String(txt||'').replace(/^\uFEFF/,'').trim();
+  try{j=JSON.parse(txt)}catch(e){return {ok:false,msg:'"'+file.name+'" não é uma exportação do Pós-Venda'+(txt?'':' (o ficheiro chegou vazio)')+'. Escolha o ficheiro que termina em .posvenda.txt (ou .posvenda.json).'}}
+  if(j.tipo==='pos-venda-sp-catalogo'){let n=0;for(const c of j.itens||[]){if(!c.id)continue;const {id,...d}=c;await S.db.doc('catalogo/'+id).set(d);n++}return {ok:true,msg:n+' equipamento(s) do catálogo importado(s).',cat:true}}
   const fix=f=>{if(f&&j.fotos&&j.fotos[f.id]){f.src='db'}return f};
   const upSvc=async sv=>{const ex=S.servicos.find(x=>x.id===sv.id);if(ex&&(ex.atualizadoEm||'')>(sv.atualizadoEm||''))return false;
     const refs=fotosDe(sv);refs.forEach(fix);const ids=new Set(refs.map(f=>f.id));
     for(const id of ids){const d=j.fotos&&j.fotos[id];if(d){await S.db.doc('fotos/'+id).set({d,sid:sv.id});S.fotoCache[id]=d}}
     const {id,...data}=sv;await S.db.doc('servicos/'+id).set(data);return true};
-  if(j.tipo==='pos-venda-sp-tudo'){let n=0,k=0,c=0;for(const sv of j.servicos||[]){if(!sv.id)continue;if(await upSvc(sv))n++;else k++}
+  if(j.tipo==='pos-venda-sp-tudo'){let n=0,k=0,c=0;const ids=[];for(const sv of j.servicos||[]){if(!sv.id)continue;if(await upSvc(sv)){n++;ids.push(sv.id)}else k++}
     for(const it of j.catalogo||[]){if(!it.id)continue;const {id,...d}=it;await S.db.doc('catalogo/'+id).set(d);c++}
-    toast(`Importado: ${n} serviço(s) e ${c} equipamento(s) do catálogo.${k?` ${k} serviço(s) mantido(s), porque neste dispositivo estão mais recentes.`:''}`);setTimeout(()=>toast(''),6000);return}
-  if(j.tipo==='pos-venda-sp-servico'&&j.servico&&j.servico.id){const sv=j.servico;
-    if(!await upSvc(sv)){toast('Este dispositivo já tem uma versão mais recente de '+(sv.numero||'este serviço')+'. Nada foi alterado.');setTimeout(()=>toast(''),5000);return}
-    toast('Serviço '+(sv.numero||'')+' importado.');setTimeout(()=>toast(''),4000);return}
-  toast('O ficheiro não é um ficheiro do Pós-Venda.')}
+    return {ok:true,msg:`Importado: ${n} serviço(s) e ${c} equipamento(s) do catálogo.${k?` ${k} serviço(s) mantido(s), porque neste dispositivo estão mais recentes.`:''}`,ids}}
+  if(j.tipo==='pos-venda-sp-servico'&&j.servico&&j.servico.id){const sv=j.servico;const nome=(sv.numero||'')+(sv.cliente&&sv.cliente.nome?' · '+sv.cliente.nome:'');
+    if(!await upSvc(sv))return {ok:true,msg:'Este dispositivo já tem uma versão mais recente de '+nome+'. Nada foi alterado.',ids:[sv.id]};
+    return {ok:true,msg:'Serviço importado: '+nome+'.',ids:[sv.id]}}
+  return {ok:false,msg:'"'+file.name+'" não é um ficheiro do Pós-Venda.'}}
 /* ================== ESTADO ================== */
 const S={db:null,user:null,assets:null,sample:null,downloads:null,ready:false,noDb:false,
   servicos:[],catalogo:[],view:'lista',sid:null,eqUid:null,svTab:'dados',eqTab:'id',cid:null,filtro:'abertos',q:'',
@@ -607,7 +614,7 @@ function saveSvc(now,sid){const id=sid||S.sid;if(!S.db||!S.servicos.find(x=>x.id
 function saveCat(){const c=curCat();if(!c||!S.db)return;const id=c.id;wq('cat_'+id,'catalogo/'+id,()=>S.catalogo.find(x=>x.id===id),600)}
 function toast(t){const el=$('#toast');if(!el)return;el.textContent=t;el.hidden=!t}
 function setSaveState(t){const el=$('#savest');if(el)el.textContent=t}
-function onFocusInput(){const a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
+function onFocusInput(){const a=document.activeElement;return !!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!=='file')}
 
 /* ================== ARRANQUE ================== */
 (async function init(){
@@ -630,7 +637,7 @@ function onFocusInput(){const a=document.activeElement;return a&&/INPUT|TEXTAREA
 })();
 
 /* ================== NAVEGAÇÃO ================== */
-function go(view,opts={}){Object.assign(S,{view},opts);S.confirm=null;S.out=null;render();window.scrollTo(0,0)}
+function go(view,opts={}){Object.assign(S,{view},opts);S.confirm=null;S.out=null;if(view!=='lista')S.impMsg=null;render();window.scrollTo(0,0)}
 
 function render(){
   const app=$('#app'),hdr=$('#hdr'),bar=$('#bar'),barin=$('#barin');
@@ -690,7 +697,8 @@ function vLista(){
    ${outPanel('tudo')}
    <div class="sub-h">Receber de outro dispositivo</div>
    <div class="row"><span class="filebtn"><button type="button" class="sm pri">Importar serviço ou ficheiro</button><input type="file" data-file="importar" aria-label="Importar serviço ou ficheiro"></span></div>
-   <div class="muted" style="font-size:12.5px">Aceita o ficheiro de um serviço ou o ficheiro de "Exportar tudo". Os outros serviços deste dispositivo ficam como estão.</div></div>`;
+   <div class="muted" style="font-size:12.5px">Aceita o ficheiro de um serviço ou o ficheiro de "Exportar tudo". Os outros serviços deste dispositivo ficam como estão.</div>
+   ${S.impMsg?`<div class="impres ${S.impMsg.busy?'':S.impMsg.ok?'ok':'bad'}" role="status">${S.impMsg.busy?'<span class="spin"></span> ':''}${esc(S.impMsg.msg)}${!S.impMsg.busy&&(S.impMsg.ids||[]).length===1&&S.servicos.find(x=>x.id===S.impMsg.ids[0])?`<div><button class="sm pri" data-act="abrir" data-v="${S.impMsg.ids[0]}">Abrir serviço</button></div>`:''}</div>`:''}</div>`;
 }
 function cardSvc(s){const eq=s.equipamentos||[];const com=s.tipo==='COM';
   return card({act:'abrir',v:s.id,ic:com?'com':'at',
@@ -958,7 +966,13 @@ document.addEventListener('input',ev=>{const el=ev.target;
   if(p==='s'&&path==='ficha')render();
 });
 document.addEventListener('change',async ev=>{const el=ev.target;let kind=el.dataset.file;if(!kind||!el.files?.length)return;const files=[...el.files];el.value='';
-  if(kind==='importar'){for(const f of files)await importar(f);render();return}
+  if(kind==='importar'){try{document.activeElement&&document.activeElement.blur&&document.activeElement.blur()}catch(er){}
+    const res=[];for(const f of files){S.impMsg={busy:true,msg:'A importar "'+f.name+'" ('+Math.max(1,Math.round(f.size/1024))+' KB)…'};render();
+      let r;try{r=await importar(f)}catch(er){r={ok:false,msg:'Erro ao importar "'+f.name+'": '+(er&&er.message||er)}}res.push(r)}
+    await new Promise(r=>setTimeout(r,350));
+    const ids=res.flatMap(r=>r.ids||[]);S.impMsg={ok:res.every(r=>r.ok),msg:res.map(r=>r.msg).join(' '),ids};
+    if(ids.length){S.filtro='todos';S.q=''}
+    render();return}
   if(kind==='novo-etiqueta'){addEq('etiqueta',true);kind='etiqueta'}
   const SID=S.sid,UID=S.eqUid;let e=curEq();
   if(kind==='etiqueta'){S.busy['ia_'+e.uid]=false;S.msg['ia_'+e.uid]='';S.busy['lbl']=true;render();
